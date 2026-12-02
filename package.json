@@ -56,7 +56,8 @@
     "sharp": "^0.35.5",
     "source-map-js": "^1.2.4",
     "dompurify": "^3.4.18",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "ws": "^8.23.0"
   },
   "scripts": {
     "start": "bun run src/index.ts",
@@ -95,7 +96,7 @@
     "@jridgewell/trace-mapping": "^0.3.31",
     "expo-device-hub": "0.18.0",
     "puppeteer": "^25.16.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",

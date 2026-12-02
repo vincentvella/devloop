@@ -181,7 +181,8 @@ export default function Home() {
       <Faq />
 
       <footer>
-        MIT © Vincent Vella · <a href={REPO}>vincentvella/devloop</a>
+        MIT © Vincent Vella · <a href={REPO}>vincentvella/devloop</a> · Also by me:{" "}
+        <a href="https://basaltjs.dev">Basalt, React Native for desktop</a>
       </footer>
     </>
   );
