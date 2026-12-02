@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _Nothing yet._
 
+## [0.13.1] - 2026-12-01
+
+### Security
+- **ws 8.23 fixes a high-severity memory-exhaustion DoS** ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)). An override also updates the copies bundled under puppeteer-core, serve-sim and expo-device-hub.
+
+### Changed
+- Dependency updates: @expo/hub-client 1.8.1, serve-sim 0.1.49, zod 4.6.7, dompurify 3.4.18, source-map-js 1.2.4, postcss 8.5.34.
+
+### Docs
+- The devloop.build site now runs on Next.js 16 and links to [Basalt](https://basaltjs.dev).
+
 ## [0.13.0] - 2026-10-28
 
 ### Changed
@@ -416,7 +427,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI/release pipeline that builds all installers and publishes via GitHub Actions.
 - Devloop branding: logo, icon, and wordmark.
 
-[Unreleased]: https://github.com/vincentvella/devloop/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/vincentvella/devloop/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/vincentvella/devloop/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/vincentvella/devloop/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/vincentvella/devloop/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/vincentvella/devloop/compare/v0.11.2...v0.12.0
