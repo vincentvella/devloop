@@ -66,7 +66,7 @@ Keep-a-Changelog format. In `CHANGELOG.md`:
 ```sh
 bun run check                      # Biome lint+format gate (must be clean)
 git add package.json server.json Dockerfile CHANGELOG.md
-git commit -m "release: X.Y.Z"     # + the Co-Authored-By trailer (see Conventions)
+git commit -m "release: X.Y.Z"
 git pull --rebase origin main && git push origin HEAD
 git tag -a vX.Y.Z -m "devloop X.Y.Z"
 git push origin vX.Y.Z             # ← this triggers the release workflow
@@ -89,9 +89,4 @@ disagree — fix the bump, delete + re-push the tag.
 - **Conventional Commits**: `feat(scope): …`, `fix(deps): …`, `chore: …`, `test(smoke): …`, `docs: …`, `release: X.Y.Z`.
 - Run `bun run check` (Biome) before committing; CI gates it.
 - **bun, never npm/npx** for dev commands.
-- End commit messages with a `Co-Authored-By:` trailer naming the model that is actually
-  running (use the harness's attribution line when it gives one; don't copy an old model name):
-  ```
-  Co-Authored-By: Claude <Model> <noreply@anthropic.com>
-  ```
 - Only commit/push when asked. If on `main`, that's the release norm here; for feature work prefer a branch + PR.
