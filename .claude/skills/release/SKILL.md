@@ -89,8 +89,9 @@ disagree — fix the bump, delete + re-push the tag.
 - **Conventional Commits**: `feat(scope): …`, `fix(deps): …`, `chore: …`, `test(smoke): …`, `docs: …`, `release: X.Y.Z`.
 - Run `bun run check` (Biome) before committing; CI gates it.
 - **bun, never npm/npx** for dev commands.
-- End commit messages with:
+- End commit messages with a `Co-Authored-By:` trailer naming the model that is actually
+  running (use the harness's attribution line when it gives one; don't copy an old model name):
   ```
-  Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>
+  Co-Authored-By: Claude <Model> <noreply@anthropic.com>
   ```
 - Only commit/push when asked. If on `main`, that's the release norm here; for feature work prefer a branch + PR.
