@@ -143,7 +143,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: Promote the draft release to Latest
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+      - name: Promote the draft release to Latest, with its CHANGELOG section as notes
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v h="## [$V]" 'index($0, h) == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md \
+            | sed -e '/./,$!d' > notes.md
+          # A missing section shouldn't block shipping the installers: warn, promote without notes.
+          if [ -s notes.md ]; then set -- --notes-file notes.md
+          else echo "::warning::No CHANGELOG.md section for $V; release has no notes."; set --; fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest "$@"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
