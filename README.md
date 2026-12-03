@@ -21,7 +21,16 @@
 
 ---
 
-A unified dev-loop tool: it drives a **browser** and your **dev server**, pushing both sides into one timestamped buffer so you can correlate a browser console error with the backend stack trace from the same moment. It runs two ways from a shared core:
+**The problem:** when a web feature breaks, the browser console error and the server stack trace that caused it sit in two different places, and an AI agent working from code alone can see neither. Devloop runs your app and your dev server and puts both sides on one timeline, so you (or your agent) can see what actually happened.
+
+- **One timeline.** Browser console, network and page errors, and dev-server stdout/stderr share one clock. `get_logs_around` lines up an error with the server output from the same moment.
+- **Drives the app.** Navigate, click, type and snapshot pages, or run a whole `repro` sequence and get back everything both sides logged.
+- **Web and native.** Works in a browser, or with an Expo / React Native app on the iOS simulator or an Android emulator.
+- **Triage first.** `diagnose` groups repeated errors and failed requests into a one-line summary before you dig into raw logs.
+- **Built for agents.** An MCP server for Claude Code and other agents; one shared daemon can serve many sessions.
+- **Desktop cockpit.** An optional Electron app shows the browser panes and the live timeline side by side.
+
+It runs two ways from a shared core:
 
 - **Headless (stdio)** — drives Chrome via Puppeteer, served over stdio. The lightweight mode Claude Code spawns per session. Run `devloop-mcp daemon` to instead serve one shared, long-running instance over HTTP/SSE that many agents/sessions connect to (see **Daemon mode**).
 - **Cockpit (Electron)** — a single desktop window: tabbed browser panes (embedded `WebContentsView`s driven via CDP) with a browser bar (back/forward/reload + address) beside a collapsible side panel that toggles between **logs** and a **repro builder**. Project picker, auto-navigate, pop-out targets. The renderer is React 19 + Tailwind v4 + Radix + lucide-react. Serves the same tools over HTTP.
