@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- _Nothing yet._
+### Added
+- **Prefer the Devloop app** with `--app` or `DEVLOOP_PREFER_APP=1`: a session bridges to the running Devloop app, launching it if needed, so each project becomes a pane there instead of opening its own Chrome window. If the app doesn't come up within 20s, the session falls back to a per-project daemon. The app advertises its MCP endpoint in `~/.devloop/cockpit.json`.
+
+### Fixed
+- **A daemon whose Chrome died now relaunches it.** Before, after Chrome crashed or its connection dropped (for example across a sleep), every browser tool failed with `Connection closed.` until the daemon was restarted.
 
 ## [0.13.1] - 2026-12-01
 
