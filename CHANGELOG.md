@@ -7,11 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- _Nothing yet._
+
+## [0.14.0] - 2026-12-09
+
 ### Added
 - **Prefer the Devloop app** with `--app` or `DEVLOOP_PREFER_APP=1`: a session bridges to the running Devloop app, launching it if needed, so each project becomes a pane there instead of opening its own Chrome window. If the app doesn't come up within 20s, the session falls back to a per-project daemon. The app advertises its MCP endpoint in `~/.devloop/cockpit.json`.
 
 ### Fixed
 - **A daemon whose Chrome died now relaunches it.** Before, after Chrome crashed or its connection dropped (for example across a sleep), every browser tool failed with `Connection closed.` until the daemon was restarted.
+
+### Security
+- **DOMPurify 3.5.1 fixes a high-severity `SAFE_FOR_TEMPLATES` bypass** in the website's mermaid dependency. It is not part of the published `devloop-mcp` package.
+
+### Tooling
+- **The website deploys from GitHub Actions, prebuilt.** Vercel no longer builds on every push or Renovate branch; `gh workflow run site.yml` builds devloop.build on Actions and uploads it. CI now builds the site on every push and PR.
 
 ## [0.13.1] - 2026-12-01
 
@@ -431,7 +441,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI/release pipeline that builds all installers and publishes via GitHub Actions.
 - Devloop branding: logo, icon, and wordmark.
 
-[Unreleased]: https://github.com/vincentvella/devloop/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/vincentvella/devloop/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/vincentvella/devloop/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/vincentvella/devloop/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/vincentvella/devloop/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/vincentvella/devloop/compare/v0.12.0...v0.12.1
