@@ -97,6 +97,12 @@ export class PuppeteerBrowserController implements IBrowserController {
 
   /** Return a live page — launching Chrome on first use, or re-acquiring one if the target was lost. */
   private async ensureLivePage(): Promise<Page> {
+    if (this.browser?.connected === false) {
+      // Chrome's CDP link died (crash, or killed across a sleep): drop it so the launch below replaces it.
+      this.browser.process()?.kill();
+      this.browser = this.page = this.cdp = undefined;
+      process.stderr.write("[devloop] browser disconnected; relaunching\n");
+    }
     if (this.page && !this.page.isClosed()) return this.page;
     if (!this.browser) {
       // Lazy: Chrome opens on the first browser tool call, not when a session starts,
@@ -114,7 +120,7 @@ export class PuppeteerBrowserController implements IBrowserController {
   }
 
   private static readonly STALE =
-    /detached|Target closed|Session closed|Execution context was destroyed|page has been closed/i;
+    /detached|Target closed|Session closed|Connection closed|Execution context was destroyed|page has been closed/i;
 
   /** Run an op against a live page; on a detach-class error, re-acquire and retry once. */
   private async withRecovery<T>(op: (page: Page) => Promise<T>, label: string): Promise<T> {

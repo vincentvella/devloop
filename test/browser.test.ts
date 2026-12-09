@@ -254,3 +254,25 @@ test("withRecovery propagates when the retry also hits a stale target", async ()
   });
   await expect(ctrl.navigate("http://h/app")).rejects.toThrow(/Session closed/);
 });
+
+test("a disconnected browser is relaunched and the call retried", async () => {
+  const fresh = makePage();
+  const launch = spyOn(puppeteer, "launch").mockImplementation(async () => makeBrowser([fresh]));
+  try {
+    const ctrl = makeCtrl(new LogBuffer(50));
+    const dead = { ...makeBrowser([]), connected: true, process: () => ({ kill: mock(() => {}) }) };
+    ctrl.browser = dead;
+    ctrl.page = makePage({
+      goto: mock(async () => {
+        dead.connected = false; // Chrome went away mid-call
+        throw new Error("Connection closed.");
+      }),
+    });
+    const out = await ctrl.navigate("http://h/app");
+    expect(out.status).toBe(200);
+    expect(launch).toHaveBeenCalledTimes(1);
+    expect(fresh.goto).toHaveBeenCalled();
+  } finally {
+    launch.mockRestore();
+  }
+});
