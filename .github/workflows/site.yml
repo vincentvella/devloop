@@ -1,0 +1,70 @@
+name: Deploy site
+
+# Deploys devloop.build when you start it (Actions → Deploy site → Run workflow,
+# or `gh workflow run site.yml`): never on push. The site is built here and
+# uploaded prebuilt, so Vercel does no building and no Vercel build minutes are
+# spent. The same shape basalt and velmux use.
+#
+# `web/vercel.json` turns the git integration off on every branch, so a push
+# (including every Renovate branch) deploys nothing by itself; ci.yml still
+# *builds* the site on every push and PR, which catches a broken build on the
+# commit that caused it.
+#
+# Needs the repository secret VERCEL_TOKEN: a Vercel token scoped to the team
+# below. The two ids are not secret: they name a project, they do not open it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: team_oA6YWL07AOthV0zIiIufrhSI
+  VERCEL_PROJECT_ID: prj_22WIqk1qNruevRh72CSff6pezsj7
+
+jobs:
+  deploy:
+    name: devloop.build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # The site is a bun workspace (`web`) under the root lockfile, so install from the root.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Vercel CLI
+        run: npm install --global vercel@latest
+
+      # From the repository root with the ids above: the project's Root Directory
+      # is `web`, and `vercel build` applies it.
+      - name: Pull project settings
+        run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Build
+        run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Deploy (prebuilt)
+        run: vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}" | tee url.txt
+
+      # A deploy that returns a URL and serves a 404 still looks fine from here.
+      - name: Check it is up
+        run: |
+          for path in / /robots.txt /sitemap.xml /og.png; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://devloop.build$path")
+            echo "$path $code"
+            [ "$code" = 200 ] || exit 1
+          done
