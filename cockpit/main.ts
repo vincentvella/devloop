@@ -39,6 +39,7 @@ import { buildMcpServer } from "../src/mcpServer.ts";
 import type { Platform } from "../src/nativeBuild.ts";
 import { nativeEnvReady, nativeEnvSummary } from "../src/nativeEnv.ts";
 import { addProject, getPanes, getProject, getSession, listProjects, setSession } from "../src/registry.ts";
+import { type PaneSession, SessionPanes, scopeFromHeaders } from "../src/sessionPane.ts";
 import { mergePath, parseShellPath } from "../src/shellPath.ts";
 import { SHORTCUTS } from "../src/shortcuts.ts";
 import { configureTools, handleTool } from "../src/toolLayer.ts";
@@ -60,6 +61,7 @@ const buffer = new LogBuffer(Number(process.env.DEVLOOP_LOG_CAPACITY ?? 5000));
 
 let shellWin: BrowserWindow | undefined;
 let manager: BrowserManager;
+const sessionPanes = new SessionPanes(() => manager);
 let updater: Updater | undefined;
 const serveSim = new ServeSim(log);
 const serveEmu = new ServeEmu(log, SERVE_EMU_DIR);
@@ -96,7 +98,15 @@ let cleanedUp = false;
 // --- MCP over HTTP (stateful sessions) — shared transport with the daemon (#22) ---
 async function startHttp(): Promise<void> {
   const { server, port } = await startHttpMcp({
-    buildServer: () => buildMcpServer("devloop-cockpit"),
+    buildServer: (req) => {
+      // Each bridged session gets its own pane for its project (see sessionPane.ts).
+      const session: PaneSession = { scope: scopeFromHeaders(req.headers) };
+      const server = buildMcpServer("devloop-cockpit", undefined, (tool, args, call) =>
+        sessionPanes.run(session, tool, args, call),
+      );
+      server.onclose = () => sessionPanes.release(session);
+      return server;
+    },
     port: PORT,
     log,
   });

@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- _Nothing yet._
+### Added
+- **Each session gets its own pane in the Devloop app.** A session bridged with `--app` claims a pane for its project on its first browser, dev, native or repro call (opening one labelled with the project name if none is free) and brings it to the front. Its calls stay on that pane even when another session acts at the same time. When the session ends the pane is freed, so a restarted session takes its project's pane back instead of opening another. `pane_new`, `pane_select` and `pane_close` move a session's pane explicitly.
 
 ## [0.14.0] - 2026-12-09
 
