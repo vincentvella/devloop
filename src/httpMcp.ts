@@ -99,7 +99,8 @@ export interface HttpMcp {
  * startup). Resolves once listening.
  */
 export async function startHttpMcp(opts: {
-  buildServer: () => Server;
+  /** Gets the initialize request, so a server can read who the session is for (e.g. its project). */
+  buildServer: (req: IncomingMessage) => Server;
   port: number;
   tries?: number;
   /**
@@ -154,7 +155,7 @@ export async function startHttpMcp(opts: {
           reaper.forget(id);
           opts.onSessionsChanged?.(transports.size);
         };
-        await opts.buildServer().connect(transport);
+        await opts.buildServer(req).connect(transport);
       }
       if (!transport) {
         res.statusCode = 400;

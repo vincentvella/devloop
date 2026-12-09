@@ -28,6 +28,7 @@ import {
   pidAlive,
   readDaemonState,
 } from "./daemonState.ts";
+import { SCOPE_HEADER } from "./sessionPane.ts";
 import { VERSION } from "./version.ts";
 
 const log = (m: string) => process.stderr.write(`[devloop] ${m}\n`);
@@ -301,7 +302,11 @@ export class DaemonLink {
 async function connectToDaemon(url: string): Promise<DaemonConn> {
   const client = new Client({ name: "devloop-bridge", version: VERSION }, { capabilities: {} });
   client.onerror = () => {}; // the SSE stream erroring when a daemon exits; calls report it
-  const transport = new StreamableHTTPClientTransport(new URL(url));
+  // Our project, so the Devloop app can give this session its own pane (daemons ignore it).
+  const scope = daemonScope();
+  const transport = new StreamableHTTPClientTransport(new URL(url), {
+    requestInit: scope ? { headers: { [SCOPE_HEADER]: encodeURIComponent(scope) } } : undefined,
+  });
   await client.connect(transport);
   return {
     client,

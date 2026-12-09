@@ -25,6 +25,7 @@ import type { TargetKind } from "../src/target.ts";
 export const PANE_PARTITION = DEFAULT_PARTITION;
 
 import { ElectronBrowserController, type ElectronBrowserOptions } from "../src/electronBrowser.ts";
+import { currentSession } from "../src/sessionPane.ts";
 
 interface Pane {
   id: string;
@@ -100,7 +101,8 @@ export class BrowserManager implements IBrowserManager {
   /** Target kind of the active target (drives tool-layer capability gating) — the
    * native (react-native) controller when the iOS simulator target is active, else web. */
   get kind(): TargetKind {
-    const p = this.activeId ? this.panes.get(this.activeId) : undefined;
+    const id = this.targetId();
+    const p = id ? this.panes.get(id) : undefined;
     if (!p) return "web";
     return this.nativeRouted && p.nativeCtl ? p.nativeCtl.kind : p.ctl.kind;
   }
@@ -226,8 +228,15 @@ export class BrowserManager implements IBrowserManager {
     }
   }
 
+  /** The pane a tool call acts on: the calling MCP session's own pane, else the one in front. */
+  private targetId(): string | undefined {
+    const own = currentSession.getStore()?.paneId;
+    return own && this.panes.has(own) ? own : this.activeId;
+  }
+
   private active(): ElectronBrowserController {
-    const p = this.activeId ? this.panes.get(this.activeId) : undefined;
+    const id = this.targetId();
+    const p = id ? this.panes.get(id) : undefined;
     if (!p) throw new Error("no active browser pane");
     return p.ctl;
   }
@@ -235,7 +244,8 @@ export class BrowserManager implements IBrowserManager {
   /** The controller browser_* tools act on: the native (RN/idb) controller when the
    *  iOS simulator target is active for this pane, else the pane's web controller. */
   private routed(): IBrowserController {
-    const p = this.activeId ? this.panes.get(this.activeId) : undefined;
+    const id = this.targetId();
+    const p = id ? this.panes.get(id) : undefined;
     if (!p) throw new Error("no active browser pane");
     return this.nativeRouted && p.nativeCtl ? p.nativeCtl : p.ctl;
   }
@@ -248,7 +258,7 @@ export class BrowserManager implements IBrowserManager {
 
   private paneOrActive(id?: string): Pane {
     // Fall back to the active pane, then to any open pane (e.g. when the active one was popped).
-    const key = id ?? this.activeId ?? this.panes.keys().next().value;
+    const key = id ?? this.targetId() ?? this.panes.keys().next().value;
     const p = key ? this.panes.get(key) : undefined;
     if (!p) throw new Error("no panes open");
     return p;
