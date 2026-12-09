@@ -32,6 +32,18 @@ jobs:
       - name: Sanity-check the published bundle parses under node
         run: node --check dist/index.cjs
 
+  # The marketing site (web/) still builds. Vercel no longer builds on push (see site.yml), so this is the check.
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build the site
+        run: bun run --cwd web build
+
   # Behavioral: drive the real stdio (Puppeteer) server end-to-end against the fixture.
   smoke:
     runs-on: ubuntu-latest
