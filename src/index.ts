@@ -13,7 +13,9 @@
  * bridges to a long-running daemon for its project (auto-spawning one if none is
  * running), so restarted sessions reuse one browser/timeline (#round2.1). `--shared` /
  * DEVLOOP_DAEMON=1 uses one global daemon instead; `--local` / DEVLOOP_DAEMON=0 runs
- * a browser per session. Falls back to a local instance on any failure. Subcommands:
+ * a browser per session. `--app` / DEVLOOP_PREFER_APP=1 bridges to the Devloop app
+ * instead (launching it if needed), so every project is a pane there, not its own Chrome.
+ * Falls back to a local instance on any failure. Subcommands:
  * `daemon`, `daemon --status`, `daemon --stop` (these act on the current directory's
  * daemon if it has one, else the global one).
  *
@@ -27,7 +29,7 @@ import { resolve } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { PuppeteerBrowserController } from "./browser.ts";
 import { errorText } from "./crashReport.ts";
-import { bridgeStdioToDaemon, ensureDaemon, launchMode } from "./daemonClient.ts";
+import { bridgeStdioToDaemon, ensureCockpit, ensureDaemon, launchMode, prefersApp } from "./daemonClient.ts";
 import { daemonStateFile } from "./daemonState.ts";
 import { DevServer } from "./devServer.ts";
 import { LogBuffer } from "./logBuffer.ts";
@@ -88,8 +90,11 @@ async function main(): Promise<void> {
     if (mode.scope) process.env.DEVLOOP_DAEMON_SCOPE = mode.scope;
     else delete process.env.DEVLOOP_DAEMON_SCOPE;
     try {
-      const state = await ensureDaemon();
-      await bridgeStdioToDaemon(state);
+      // Prefer-app: bridge to the Devloop app (launching it) and only spawn a daemon if it won't come up.
+      const findOrStart = prefersApp(args, process.env)
+        ? async () => (await ensureCockpit()) ?? ensureDaemon()
+        : () => ensureDaemon();
+      await bridgeStdioToDaemon(await findOrStart(), findOrStart);
       return;
     } catch (err) {
       process.stderr.write(

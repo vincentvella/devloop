@@ -3,7 +3,16 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { daemonProxyHandlers, daemonSpawnEnv, ensureDaemon, findDaemon, launchMode } from "../src/daemonClient.ts";
+import {
+  daemonProxyHandlers,
+  daemonSpawnEnv,
+  ensureCockpit,
+  ensureDaemon,
+  findCockpit,
+  findDaemon,
+  launchMode,
+  prefersApp,
+} from "../src/daemonClient.ts";
 
 let dir: string;
 const realHome = process.env.DEVLOOP_HOME;
@@ -168,4 +177,44 @@ test("daemonSpawnEnv keeps stdio's visible browser and adds an idle exit unless 
     DEVLOOP_HEADLESS: "true",
     DEVLOOP_DAEMON_IDLE_MS: "5000",
   });
+});
+
+// --- prefer-app: bridge to the Devloop app before spawning a daemon ---
+
+test("prefersApp is opt-in via --app or DEVLOOP_PREFER_APP=1", () => {
+  expect(prefersApp([], {})).toBe(false);
+  expect(prefersApp(["--app"], {})).toBe(true);
+  expect(prefersApp([], { DEVLOOP_PREFER_APP: "1" })).toBe(true);
+  expect(prefersApp([], { DEVLOOP_PREFER_APP: "0" })).toBe(false);
+});
+
+test("findCockpit clears a cockpit.json whose app has exited", async () => {
+  const file = join(dir, "cockpit.json");
+  writeFileSync(file, JSON.stringify({ pid: 2 ** 22 + 7, port: 1, url: "http://127.0.0.1:1/mcp", startedAt: "" }));
+  expect(await findCockpit(file)).toBeUndefined();
+  expect(existsSync(file)).toBe(false);
+});
+
+const APP = { pid: 1, port: 7333, url: "http://127.0.0.1:7333/mcp", startedAt: "" };
+
+test("ensureCockpit returns a running app without launching another", async () => {
+  let launched = 0;
+  const s = await ensureCockpit(100, { find: async () => APP, launch: () => !!++launched, pollMs: 1 });
+  expect(s).toEqual(APP);
+  expect(launched).toBe(0);
+});
+
+test("ensureCockpit launches the app and waits for it to advertise itself", async () => {
+  let finds = 0;
+  const s = await ensureCockpit(1000, {
+    find: async () => (++finds > 3 ? APP : undefined),
+    launch: () => true,
+    pollMs: 1,
+  });
+  expect(s).toEqual(APP);
+});
+
+test("ensureCockpit gives up (so the caller falls back to a daemon) when the app never comes up", async () => {
+  expect(await ensureCockpit(20, { find: async () => undefined, launch: () => true, pollMs: 5 })).toBeUndefined();
+  expect(await ensureCockpit(20, { find: async () => undefined, launch: () => false, pollMs: 5 })).toBeUndefined();
 });

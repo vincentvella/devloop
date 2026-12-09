@@ -269,6 +269,7 @@ The stdio process becomes a thin proxy: it speaks stdio to the client and forwar
 ```sh
 npx -y devloop-mcp --shared   # or DEVLOOP_DAEMON=1: one global daemon shared by every project
 npx -y devloop-mcp --local    # or DEVLOOP_DAEMON=0: the old behavior, one browser per session
+npx -y devloop-mcp --app      # or DEVLOOP_PREFER_APP=1: use the Devloop app (launching it), a pane per project
 ```
 
 The global daemon advertises itself in `$DEVLOOP_HOME/daemon.json`, and per-project daemons in `$DEVLOOP_HOME/daemons/`.

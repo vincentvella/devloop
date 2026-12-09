@@ -27,14 +27,17 @@ export const daemonStateFile = (scope = daemonScope()): string =>
     ? join(dir(), "daemons", `${createHash("sha256").update(scope).digest("hex").slice(0, 16)}.json`)
     : join(dir(), "daemon.json");
 
-export function writeDaemonState(s: DaemonState): void {
-  mkdirSync(dirname(daemonStateFile()), { recursive: true });
-  writeFileSync(daemonStateFile(), JSON.stringify(s, null, 2));
+/** Where the running Devloop app (cockpit) advertises its MCP endpoint, so bridges can prefer it. */
+export const cockpitStateFile = (): string => join(dir(), "cockpit.json");
+
+export function writeDaemonState(s: DaemonState, file = daemonStateFile()): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(s, null, 2));
 }
 
-export function readDaemonState(): DaemonState | undefined {
+export function readDaemonState(file = daemonStateFile()): DaemonState | undefined {
   try {
-    const s = JSON.parse(readFileSync(daemonStateFile(), "utf8"));
+    const s = JSON.parse(readFileSync(file, "utf8"));
     if (typeof s?.pid === "number" && typeof s?.port === "number" && typeof s?.url === "string") return s;
   } catch {
     /* no file / unreadable */
@@ -42,9 +45,9 @@ export function readDaemonState(): DaemonState | undefined {
   return undefined;
 }
 
-export function clearDaemonState(): void {
+export function clearDaemonState(file = daemonStateFile()): void {
   try {
-    unlinkSync(daemonStateFile());
+    unlinkSync(file);
   } catch {
     /* already gone */
   }
