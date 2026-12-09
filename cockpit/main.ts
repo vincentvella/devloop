@@ -31,6 +31,7 @@ const BASE = app.isPackaged ? join(app.getAppPath(), "out") : dirname(resolve(pr
 const SERVE_EMU_DIR = join(BASE, "serve-emu").replace(/app\.asar(?=[\\/])/, "app.asar.unpacked");
 
 import { buildIssueUrl, errorText, REPO } from "../src/crashReport.ts";
+import { clearDaemonState, cockpitStateFile, writeDaemonState } from "../src/daemonState.ts";
 import type { DevServerLike } from "../src/devServer.ts";
 import { startHttpMcp } from "../src/httpMcp.ts";
 import { LogBuffer, type LogEntry } from "../src/logBuffer.ts";
@@ -101,6 +102,11 @@ async function startHttp(): Promise<void> {
   });
   httpServer = server;
   chosenPort = port;
+  // Bridges started with DEVLOOP_PREFER_APP find us here instead of spawning a daemon + Chrome.
+  if (!SELFTEST) {
+    const url = `http://127.0.0.1:${port}/mcp`;
+    writeDaemonState({ pid: process.pid, port, url, startedAt: new Date().toISOString() }, cockpitStateFile());
+  }
 }
 
 // --- windows ---------------------------------------------------------------
@@ -396,6 +402,7 @@ async function main() {
 function cleanup(): void {
   if (cleanedUp) return;
   cleanedUp = true;
+  if (!SELFTEST) clearDaemonState(cockpitStateFile());
   if (manager) manager.onChange = undefined; // stop notifying a window that's tearing down
   try {
     observability.detachAll(); // stop RN controllers + native log streams

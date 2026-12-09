@@ -21,6 +21,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import {
   acquireSpawnLock,
   clearDaemonState,
+  cockpitStateFile,
   type DaemonState,
   daemonScope,
   httpReachable,
@@ -52,6 +53,54 @@ export function daemonSpawnEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     DEVLOOP_HEADLESS: env.DEVLOOP_HEADLESS === "true" ? "true" : "false",
     DEVLOOP_DAEMON_IDLE_MS: env.DEVLOOP_DAEMON_IDLE_MS || String(AUTO_DAEMON_IDLE_MS),
   };
+}
+
+/** Prefer the Devloop app (one window, a pane per project) over a per-project daemon + Chrome. */
+export const prefersApp = (args: string[], env: Record<string, string | undefined>): boolean =>
+  args.includes("--app") || env.DEVLOOP_PREFER_APP === "1";
+
+/** The running Devloop app's MCP endpoint, if it's up and answering. */
+export async function findCockpit(file = cockpitStateFile()): Promise<DaemonState | undefined> {
+  const s = readDaemonState(file);
+  if (!s) return undefined;
+  if (!pidAlive(s.pid)) {
+    clearDaemonState(file);
+    return undefined;
+  }
+  return (await httpReachable(s.url)) ? s : undefined;
+}
+
+/** Open the Devloop app in the background. False when we don't know how on this platform. */
+function launchCockpit(env: NodeJS.ProcessEnv): boolean {
+  // shortcut: macOS opens by bundle id; elsewhere only DEVLOOP_APP_PATH is tried, add per-OS lookup if needed.
+  const [cmd, args] = env.DEVLOOP_APP_PATH
+    ? [env.DEVLOOP_APP_PATH, []]
+    : process.platform === "darwin"
+      ? ["open", ["-g", "-b", "com.devloop.app"]]
+      : [undefined, []];
+  if (!cmd) return false;
+  const child = spawn(cmd, args as string[], { detached: true, stdio: "ignore" });
+  child.on("error", () => {}); // not installed: we time out below and fall back to a daemon
+  child.unref();
+  return true;
+}
+
+/** Find the Devloop app, launching it if needed; undefined if it doesn't come up in time. */
+export async function ensureCockpit(
+  timeoutMs = 20_000,
+  deps = { find: () => findCockpit(), launch: () => launchCockpit(process.env), pollMs: 300 },
+): Promise<DaemonState | undefined> {
+  const found = await deps.find();
+  if (found) return found;
+  if (!deps.launch()) return undefined;
+  log("prefer-app: starting the Devloop app…");
+  for (const deadline = Date.now() + timeoutMs; Date.now() < deadline; ) {
+    await new Promise((r) => setTimeout(r, deps.pollMs));
+    const s = await deps.find();
+    if (s) return s;
+  }
+  log(`prefer-app: the Devloop app didn't come up within ${timeoutMs}ms; using a daemon`);
+  return undefined;
 }
 
 /** Find a live daemon via the state file, clearing it if the process is dead/unreachable. */
@@ -271,13 +320,16 @@ async function connectToDaemon(url: string): Promise<DaemonConn> {
  * session — graceful per-client teardown — and exits, leaving the daemon running). If
  * the daemon goes away meanwhile, the link reconnects (see DaemonLink).
  */
-export async function bridgeStdioToDaemon(state: DaemonState): Promise<void> {
+export async function bridgeStdioToDaemon(
+  state: DaemonState,
+  findOrStart: () => Promise<DaemonState> = () => ensureDaemon(),
+): Promise<void> {
   const proxy = new Server(
     { name: "devloop-mcp", version: VERSION },
     { capabilities: { tools: { listChanged: true } } },
   );
   const link = new DaemonLink({
-    findOrStart: () => ensureDaemon(),
+    findOrStart,
     connect: connectToDaemon,
     onReconnect: () => void proxy.sendToolListChanged().catch(() => {}),
     log: (m) => log(`shared mode: ${m}`),
