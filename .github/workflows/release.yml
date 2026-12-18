@@ -130,8 +130,26 @@ jobs:
             echo "io.github.vincentvella/devloop@$V already in the registry — skipping."
             exit 0
           fi
+          # The registry validates the npm package, and right after the npm job a new version can
+          # still 404 there (v0.14.0 and v0.15.0 both failed this way). Wait until npm serves it...
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null "https://registry.npmjs.org/devloop-mcp/$V" && break
+            [ "$i" = 30 ] && { echo "::error::devloop-mcp@$V still not on npm after 5 minutes"; exit 1; }
+            echo "devloop-mcp@$V not on npm yet; waiting ($i/30)"
+            sleep 10
+          done
           ./mcp-publisher login github-oidc
-          ./mcp-publisher publish
+          # ...then retry: the registry's own view of npm can lag behind ours. Other errors fail at once.
+          for attempt in 1 2 3 4 5; do
+            rc=0
+            ./mcp-publisher publish >publish.log 2>&1 || rc=$?
+            cat publish.log
+            [ "$rc" = 0 ] && exit 0
+            grep -q "was not found" publish.log || { echo "::error::MCP Registry publish failed"; exit 1; }
+            [ "$attempt" = 5 ] && { echo "::error::the registry still can't see devloop-mcp@$V on npm"; exit 1; }
+            echo "the registry can't see devloop-mcp@$V on npm yet; retrying in $((attempt * 30))s"
+            sleep $((attempt * 30))
+          done
 
   # All installers uploaded → flip the draft electron-builder created into a
   # published Latest release. Gated on `installers` only (not npm), so the
