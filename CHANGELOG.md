@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _Nothing yet._
 
+## [0.15.1] - 2026-12-30
+
+Update and restart any running daemon or app: this is a security release.
+
+### Security
+- **The HTTP MCP server only answers programs on this machine.** Requests with a non-local `Host` or `Origin` get a 403. MCP clients work as before. With `DEVLOOP_HTTP_HOST` set to expose the server, clients can use any name or address, and only the `Origin` is checked.
+- `ws` is updated to 8.23.4 for two published advisories.
+
 ## [0.15.0] - 2026-12-09
 
 ### Added
@@ -446,7 +454,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI/release pipeline that builds all installers and publishes via GitHub Actions.
 - Devloop branding: logo, icon, and wordmark.
 
-[Unreleased]: https://github.com/vincentvella/devloop/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/vincentvella/devloop/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/vincentvella/devloop/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/vincentvella/devloop/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/vincentvella/devloop/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/vincentvella/devloop/compare/v0.13.0...v0.13.1
