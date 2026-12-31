@@ -87,6 +87,24 @@ export class StreamReaper {
   }
 }
 
+const LOOPBACK = new Set(["127.0.0.1", "[::1]", "localhost"]);
+
+function isLoopback(url: string): boolean {
+  return URL.canParse(url) && LOOPBACK.has(new URL(url).hostname);
+}
+
+/**
+ * Whether a request comes from a program on this machine, judged by its Host and Origin. MCP
+ * clients send no Origin. When `host` deliberately exposes the server, clients may call it by any
+ * name, so only Origin is checked. Exported for unit testing.
+ */
+export function mayUseTools(headers: IncomingMessage["headers"], host: string): boolean {
+  const exposed = !LOOPBACK.has(host) && host !== "::1";
+  return (
+    (exposed || isLoopback(`http://${headers.host}`)) && (headers.origin === undefined || isLoopback(headers.origin))
+  );
+}
+
 export interface HttpMcp {
   server: HttpServer;
   /** The port actually bound (may differ from the requested one if it was taken). */
@@ -121,12 +139,18 @@ export async function startHttpMcp(opts: {
     void transports.get(id)?.close();
   });
 
+  const host = opts.host ?? "127.0.0.1";
   const server = createServer(async (req, res) => {
     if (!req.url?.startsWith("/mcp")) {
       res.statusCode = 404;
       res.setHeader("Access-Control-Allow-Origin", "*"); // so cross-origin probes get the response
       res.setHeader("Content-Type", "text/html; charset=utf-8"); // an HTML doc so content scripts inject
       return res.end("<!doctype html><title>404</title>not found");
+    }
+    if (!mayUseTools(req.headers, host)) {
+      opts.log?.(`refused a request from ${req.headers.origin ?? req.headers.host}`);
+      res.statusCode = 403;
+      return res.end(JSON.stringify({ error: "only programs on this machine can use Devloop" }));
     }
     const sid = req.headers["mcp-session-id"] as string | undefined;
 
@@ -177,7 +201,6 @@ export async function startHttpMcp(opts: {
     return transport.handleRequest(req, res);
   });
 
-  const host = opts.host ?? "127.0.0.1";
   const port = await listenOnFreePort(server, opts.port, host, opts.tries ?? 10, opts.log);
   opts.log?.(`MCP over HTTP listening on http://${host}:${port}/mcp`);
   return { server, port };
