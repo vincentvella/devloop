@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { listenOnFreePort, readBody, StreamReaper } from "../src/httpMcp.ts";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { listenOnFreePort, mayUseTools, readBody, StreamReaper, startHttpMcp } from "../src/httpMcp.ts";
 
 /** A minimal IncomingMessage stand-in: emit data/end/error, track destroy(). */
 function mockReq(): { req: IncomingMessage; destroyed: () => boolean } {
@@ -137,4 +138,48 @@ test("StreamReaper waits for the last of several streams, and forget() cancels",
   r.closed("c");
   await sleep(40);
   expect(expired).toEqual(["b"]);
+});
+
+test("only programs on this machine reach the tools", async () => {
+  const mcp = await startHttpMcp({ buildServer: () => new McpServer({ name: "t", version: "0" }), port: 0 });
+  const status = (headers: Record<string, string>) =>
+    new Promise<number | undefined>((resolve, reject) => {
+      const req = request(
+        {
+          host: "127.0.0.1",
+          port: mcp.port,
+          path: "/mcp",
+          method: "POST",
+          headers: { accept: "application/json, text/event-stream", "content-type": "application/json", ...headers },
+        },
+        (res) => {
+          resolve(res.statusCode);
+          res.destroy();
+        },
+      ).on("error", reject);
+      req.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "0" } },
+        }),
+      );
+    });
+  try {
+    expect(await status({})).toBe(200);
+    expect(await status({ host: `localhost:${mcp.port}`, origin: "http://localhost:3000" })).toBe(200);
+    expect(await status({ host: `example.com:${mcp.port}` })).toBe(403);
+    expect(await status({ origin: "https://example.com" })).toBe(403);
+    expect(await status({ origin: "null" })).toBe(403);
+  } finally {
+    mcp.server.closeAllConnections();
+    mcp.server.close();
+  }
+});
+
+test("a server deliberately exposed answers to any name, but still checks the origin", () => {
+  expect(mayUseTools({ host: "devbox.local:7333" }, "0.0.0.0")).toBe(true);
+  expect(mayUseTools({ host: "devbox.local:7333", origin: "https://example.com" }, "0.0.0.0")).toBe(false);
+  expect(mayUseTools({ host: "devbox.local:7333" }, "127.0.0.1")).toBe(false);
 });
